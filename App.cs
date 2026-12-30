@@ -87,7 +87,8 @@ namespace NetTrawler {
             try { dark = File.Exists(themePath) && File.ReadAllText(themePath).Trim() == "dark"; } catch (IOException) { } catch (UnauthorizedAccessException) { }
             Palette.Set(dark);
             Text = "NetTrawler · Rossolution"; Font = new Font("Segoe UI", 10); StartPosition = FormStartPosition.CenterScreen;
-            Size = new Size(1240, 820); MinimumSize = new Size(1060, 740); AutoScaleMode = AutoScaleMode.Dpi;
+            AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi;
+            Size = new Size(1240, 820); MinimumSize = new Size(1060, 740);
             var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(24, 16, 24, 12), ColumnCount = 1, RowCount = 8 };
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));

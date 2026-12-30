@@ -139,7 +139,7 @@ namespace NetTrawler {
                 NetworkTests().GetAwaiter().GetResult();
                 Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
                 using (var form = new MainForm(directory)) {
-                    Check(form.MinimumSize.Width >= 1060, "UI minimum size");
+                    using (var graphics = form.CreateGraphics()) Check(form.MinimumSize.Width * 96f / graphics.DpiX >= 1059, "UI minimum size in logical pixels");
                     UiTests(form);
                     if (args.Contains("--render")) {
                         form.Preview(new[] {
