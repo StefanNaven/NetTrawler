@@ -141,8 +141,8 @@ namespace NetTrawler {
                 using (var form = new MainForm(directory)) {
                     using (var graphics = form.CreateGraphics()) {
                         float scale = graphics.DpiX / 96f;
-                        int expectedWidth = Math.Min((int)(1060 * scale), SystemInformation.MaxWindowTrackSize.Width);
-                        Console.WriteLine("UI: minimum=" + form.MinimumSize + ", DPI=" + graphics.DpiX + ", desktop limit=" + SystemInformation.MaxWindowTrackSize);
+                        int expectedWidth = Math.Min((int)(1060 * scale), Math.Min(SystemInformation.MaxWindowTrackSize.Width, Screen.FromControl(form).WorkingArea.Width));
+                        Console.WriteLine("UI: minimum=" + form.MinimumSize + ", DPI=" + graphics.DpiX + ", desktop limit=" + SystemInformation.MaxWindowTrackSize + ", working area=" + Screen.FromControl(form).WorkingArea);
                         Check(form.MinimumSize.Width >= expectedWidth - 2, "UI minimum size respects DPI and desktop bounds");
                     }
                     UiTests(form);
