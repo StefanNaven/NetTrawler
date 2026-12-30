@@ -1,0 +1,83 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versionsnummer, till exempel 0.1.1 (tomt = VERSION vid testbygge)'
+        type: string
+        required: false
+      publish:
+        description: 'Publicera en ny GitHub Release efter godkända tester'
+        type: boolean
+        default: false
+      prerelease:
+        description: 'Markera som förhandsversion'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build, test and package
+        shell: pwsh
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:REQUESTED_VERSION
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $version = $env:GITHUB_REF_NAME -replace '^v', '' }
+          ./package.ps1 -Version $version
+
+      - name: Check release failure handling without publishing
+        shell: pwsh
+        run: ./test-release.ps1
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build verified release files
+        shell: pwsh
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+          IS_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          $version = $env:REQUESTED_VERSION
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $version = $env:GITHUB_REF_NAME -replace '^v', ''
+            $env:IS_PRERELEASE = ($version -like '0.*').ToString().ToLowerInvariant()
+          }
+          if (!$version) { throw 'Ange versionsnummer för publicering.' }
+          ./package.ps1 -Version $version
+          "RELEASE_VERSION=$version" >> $env:GITHUB_ENV
+          "RELEASE_PRERELEASE=$env:IS_PRERELEASE" >> $env:GITHUB_ENV
+      - name: Publish complete release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: ./publish-release.ps1 -Version $env:RELEASE_VERSION -Prerelease ($env:RELEASE_PRERELEASE -eq 'true')
+
