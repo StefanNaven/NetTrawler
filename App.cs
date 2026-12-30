@@ -130,7 +130,7 @@ namespace NetTrawler {
             timeout.Minimum = 100; timeout.Maximum = 3000; timeout.Increment = 100; timeout.Value = 500; timeout.Dock = DockStyle.Fill;
             dns.Text = "Slå upp värdnamn"; dns.Checked = true; dns.Dock = DockStyle.Fill;
             options.Controls.Add(Field("PORTPROFIL", preset), 0, 0); options.Controls.Add(Field("TCP-PORTAR · KOMMA ELLER INTERVALL", ports), 1, 0);
-            options.Controls.Add(Field("TIMEOUT · MS", timeout), 2, 0); options.Controls.Add(Field("DNS", dns), 3, 0); root.Controls.Add(options, 0, 2);
+            options.Controls.Add(Field("TIMEOUT · MS", timeout), 2, 0); options.Controls.Add(Field("NAMNUPPTÄCKT", dns), 3, 0); root.Controls.Add(options, 0, 2);
 
             var toolbar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Margin = new Padding(0) };
             toolbar.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -260,7 +260,7 @@ namespace NetTrawler {
             foreach (var h in ordered) {
                 int row = grid.Rows.Add(h.Address, DisplayName(h), h.Mac.Length == 0 ? "—" : h.Mac, h.Status, h.PingMs.HasValue ? h.PingMs.Value + " ms" : "—", h.Services.Length == 0 ? "—" : h.Services);
                 grid.Rows[row].Tag = h;
-                grid.Rows[row].Cells[1].ToolTipText = "DNS: " + h.Hostname + "\n" + Note(h).Notes;
+                grid.Rows[row].Cells[1].ToolTipText = "Värdnamn: " + h.Hostname + " · Källa: " + (h.NameSource.Length > 0 ? h.NameSource : "okänd") + "\n" + h.NameDetail + "\n" + Note(h).Notes;
                 if (h.Address == selected) grid.CurrentCell = grid.Rows[row].Cells[0];
             }
             if (scroll >= 0 && grid.Rows.Count > 0) grid.FirstDisplayedScrollingRowIndex = Math.Min(scroll, grid.Rows.Count - 1);
@@ -270,7 +270,7 @@ namespace NetTrawler {
         void ShowDetails() {
             var h = grid.CurrentRow == null ? null : grid.CurrentRow.Tag as HostResult;
             details.Text = h == null ? "Sök IP, namn, MAC eller tjänst. Avmarkera Endast upptäckta för att se adresser utan svar." :
-                h.Address + (h.Role.Length > 0 ? " · " + h.Role : "") + " · DNS: " + (h.Hostname.Length > 0 ? h.Hostname : "saknas") + " · " + (h.Evidence.Length > 0 ? "Svar via " + h.Evidence : "Inget aktivt svar bekräftat") + "\n" + (Note(h).Notes.Length > 0 ? Note(h).Notes.Replace("\r", " ").Replace("\n", " ") : "Högerklicka för åtgärder · Dubbelklicka för namn och anteckning · Tjänstenamn är portbaserade.");
+                h.Address + (h.Role.Length > 0 ? " · " + h.Role : "") + " · Namn: " + (h.Hostname.Length > 0 ? h.Hostname + " (" + (h.NameSource.Length > 0 ? h.NameSource : "källa okänd") + ")" : "saknas") + " · " + (h.Evidence.Length > 0 ? "Svar via " + h.Evidence : "Inget aktivt svar bekräftat") + "\n" + (h.NameDetail.Length > 0 ? h.NameDetail + " " : "") + (Note(h).Notes.Length > 0 ? Note(h).Notes.Replace("\r", " ").Replace("\n", " ") : "Högerklicka för åtgärder · Dubbelklicka för namn och anteckning.");
         }
         string CurrentScope() {
             var adapter = adapters.SelectedItem as AdapterInfo;

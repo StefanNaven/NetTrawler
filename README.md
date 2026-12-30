@@ -8,7 +8,7 @@ Starta `dist\NetTrawler.exe`. Välj nätverkskort, kontrollera IP-intervallet oc
 
 ## Funktioner
 
-- IP-adress, värdnamn via omvänd DNS, lokal MAC-adress, svarstid för ICMP och öppna TCP-portar.
+- IP-adress, värdnamn via DNS, gatewayens DNS, mDNS eller NetBIOS, lokal MAC-adress, svarstid för ICMP och öppna TCP-portar.
 - Markering av den egna datorn och gateway enligt Windows nätverksinställningar.
 - CIDR (`192.168.1.0/24`), intervall (`192.168.1.10-192.168.1.50`) eller en enskild IPv4-adress. Högst 4 096 adresser. För /0–/30 utesluts nät- och broadcastadressen; /31 och /32 behålls i sin helhet.
 - Profiler för vanliga tjänster, webb och Windows. Egna portar som `22,80,443,8000-8010`, högst 256 portar. Timeout 100–3 000 ms per nätverksförsök.
@@ -36,7 +36,13 @@ Nätverkskontexten består av den valda adapterns IPv4-nät och gateway; utan ad
 
 MAC hämtas från Windows lokala IPv4 ARP-cache efter anslutningsförsöken eller från den egna nätverksadaptern. MAC är normalt inte tillgänglig genom routrar. En befintlig ARP-post kan vara gammal: utan aktivt svar visas **ARP (ej bekräftad)**. Vid överlappande nät via flera adaptrar väljer Windows routingtabell väg; nätverksvalet fyller i målintervallet men binder inte anslutningarna till en adapter.
 
-Värdnamn kräver att omvänd DNS finns och svarar inom 1,2 sekunder. Namnet är DNS-uppgiften och behöver inte motsvara enhetens visningsnamn. Tjänstenamn är förslag utifrån portnummer, exempelvis 443 → HTTPS. Programmet verifierar inte protokoll eller programversioner. Det innehåller inte UDP-, IPv6-, NetBIOS-/mDNS-upptäckt, operativsystemsidentifiering eller tillverkardatabas.
+**Slå upp värdnamn** provar först Windows namnuppslagning via DNS, med högst 1,5 sekunders väntetid. Om den inte ger ett namn provas gatewayens DNS (UDP 53), mDNS (UDP 5353) och NetBIOS node status (UDP 137) parallellt på direktanslutna IPv4-nät, med högst 1,2 sekunders väntetid. mDNS-frågor skickas på rätt lokal adapter och ber om enhetens namn för den aktuella IP-adressen. Den egna datorns namn läses direkt från Windows. Detaljraden, verktygstipset och CSV visar namnkälla eller förklaring när namn saknas. Funktionen kan stängas av med kryssrutan.
+
+Ett hemnät kan sakna omvända DNS-poster, och vissa enheter svarar inte på någon lokal namnfråga. Namn kan därför inte garanteras. De är inte verifierad enhetsidentitet och behöver inte motsvara visningsnamnen i routern eller andra appar. Egna namn och anteckningar fungerar även när nätverksnamn saknas.
+
+Tjänstenamn är förslag utifrån portnummer, exempelvis 443 → HTTPS. Programmet verifierar inte protokoll eller programversioner. Det finns ingen generell UDP-portskanning, IPv6-skanning, operativsystemsidentifiering eller tillverkardatabas.
+
+Protokollreferenser: [mDNS, RFC 6762](https://www.rfc-editor.org/rfc/rfc6762.html) och [NetBIOS node status, RFC 1002](https://www.rfc-editor.org/rfc/rfc1002.html).
 
 Högst 32 adresser behandlas samtidigt, med högst fyra samtidiga TCP-försök per adress. Vid avbrott behålls färdigkontrollerade adresser; en adress som fortfarande undersöktes kan behöva skannas igen. Bara de valda portarna kontrolleras. Skanna nätverk du äger eller har tillåtelse att inventera.
 

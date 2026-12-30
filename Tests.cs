@@ -132,11 +132,71 @@ namespace NetTrawler {
                 Check(text.Contains("\"' =SUM(1;2)\"\"å\"") && text.Contains("Delresultat") && text.Contains("443/tcp HTTPS"), "CSV escaping, formula prevention, partial flag and services");
             } finally { if (File.Exists(path)) File.Delete(path); }
         }
+        static byte[] NameResponse(bool netbios, string ownerAddress = "192.168.1.24", string name = "printer.local") {
+            var b = NameLookup.Query(ownerAddress, 1234, netbios, false).ToList();
+            b[2] = 0x84; b[7] = 1;
+            b.Add(0xC0); b.Add(12); NameLookup.Put16(b, netbios ? 33 : 12); NameLookup.Put16(b, 1);
+            b.AddRange(new byte[] { 0, 0, 0, 120 });
+            var data = new List<byte>();
+            if (netbios) {
+                data.Add(2);
+                data.AddRange(System.Text.Encoding.ASCII.GetBytes("WORKGROUP".PadRight(15))); data.Add(0); NameLookup.Put16(data, 0x8400);
+                data.AddRange(System.Text.Encoding.ASCII.GetBytes(name.PadRight(15))); data.Add(0); NameLookup.Put16(data, 0x0400);
+            } else NameLookup.PutName(data, name);
+            NameLookup.Put16(b, data.Count); b.AddRange(data); return b.ToArray();
+        }
+        static async Task NameTests() {
+            var response = NameResponse(false);
+            Check(NameLookup.Parse(response, 1234, "192.168.1.24", false) == "printer.local", "mDNS/DNS PTR response including compressed owner");
+            Check(NameLookup.Parse(response, 1235, "192.168.1.24", false) == "", "Name lookup rejects other transaction ID");
+            Check(NameLookup.Parse(response, 1234, "192.168.1.25", false) == "", "PTR owner must match requested IP");
+            Check(NameLookup.Parse(NameResponse(false, name: "skrivare.local"), 1234, "192.168.1.24", false) == "skrivare.local", "Valid device name parsed");
+            Check(NameLookup.Parse(NameResponse(false, name: "192.168.1.24"), 1234, "192.168.1.24", false) == "", "IP literals do not masquerade as names");
+            Check(NameLookup.Parse(NameResponse(false, name: "bad\nname.local"), 1234, "192.168.1.24", false) == "", "Control characters rejected in names");
+            var error = (byte[])response.Clone(); error[3] = 3;
+            Check(NameLookup.Parse(error, 1234, "192.168.1.24", false) == "", "DNS negative response rejected");
+            int record = NameLookup.Query("192.168.1.24", 1234, false, false).Length;
+            var loop = (byte[])response.Clone(); loop[record + 1] = (byte)record;
+            Check(NameLookup.Parse(loop, 1234, "192.168.1.24", false) == "", "DNS compression cycle rejected");
+            for (int length = 0; length < response.Length; length++) Check(NameLookup.Parse(response.Take(length).ToArray(), 1234, "192.168.1.24", false) == "", "Truncated PTR packet rejected at " + length);
+            var goodbye = (byte[])response.Clone(); for (int i = 0; i < 4; i++) goodbye[record + 6 + i] = 0;
+            Check(NameLookup.Parse(goodbye, 1234, "192.168.1.24", false) == "", "mDNS goodbye record ignored");
+            var nb = NameResponse(true, name: "OFFICE-PC");
+            Check(NameLookup.Parse(nb, 1234, "192.168.1.24", true) == "OFFICE-PC", "NetBIOS uses unique workstation name instead of workgroup");
+            nb[nb.Length - 2] = 0x84;
+            Check(NameLookup.Parse(nb, 1234, "192.168.1.24", true) == "", "Group-only NetBIOS names rejected");
+            var local = await NameLookup.Resolve("127.0.0.1", new List<AdapterInfo>(), CancellationToken.None);
+            Check(local.Name == Environment.MachineName && local.Source == "Den här datorn", "Own computer name needs no DNS");
+            var none = await NameLookup.Fallback("192.168.1.24", null, 100, CancellationToken.None);
+            Check(none.Name == "" && none.Detail.Contains("direktanslutna"), "No multicast discovery on routed networks");
+            var adapters = new List<AdapterInfo> { new AdapterInfo { Address = "10.0.0.1", Cidr = "10.0.0.1/8" }, new AdapterInfo { Address = "10.1.2.1", Cidr = "10.1.2.1/24" } };
+            Check(NameLookup.OnLink("10.1.2.24", adapters).Address == "10.1.2.1" && NameLookup.OnLink("192.168.1.24", adapters) == null, "Most specific local subnet selected");
+            using (var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0))) {
+                var endpoint = (IPEndPoint)udp.Client.LocalEndPoint;
+                var task = NameLookup.Exchange(endpoint, IPAddress.Loopback, IPAddress.Loopback, NameLookup.Query("192.168.1.24", 1234, false, false), bytes => NameLookup.Parse(bytes, 1234, "192.168.1.24", false), 1500, CancellationToken.None);
+                var receive = udp.ReceiveAsync();
+                Check(await Task.WhenAny(receive, Task.Delay(1500)) == receive, "UDP name query sent to loopback fixture");
+                var request = await receive;
+                Check(request.Buffer.SequenceEqual(NameLookup.Query("192.168.1.24", 1234, false, false)), "UDP query encodes expected reverse name");
+                await udp.SendAsync(new byte[] { 0 }, 1, request.RemoteEndPoint);
+                await udp.SendAsync(response, response.Length, request.RemoteEndPoint);
+                Check(await task == "printer.local", "UDP resolver ignores malformed packet then accepts valid reply");
+                var missing = await NameLookup.Exchange(endpoint, IPAddress.Loopback, IPAddress.Loopback, new byte[] { 0 }, bytes => "", 100, CancellationToken.None);
+                Check(missing == "", "UDP name timeout returns empty result");
+                using (var cancel = new CancellationTokenSource()) {
+                    var pending = NameLookup.Exchange(endpoint, IPAddress.Loopback, IPAddress.Loopback, new byte[] { 0 }, bytes => "", 3000, cancel.Token);
+                    cancel.Cancel(); bool stopped = false;
+                    try { await pending; } catch (OperationCanceledException) { stopped = true; }
+                    Check(stopped, "In-flight UDP lookup cancels promptly");
+                }
+            }
+        }
         [STAThread] static int Main(string[] args) {
             string directory = Path.Combine(Path.GetTempPath(), "NetTrawler-suite-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(directory);
             try {
                 LibraryTests(directory);
                 NetworkTests().GetAwaiter().GetResult();
+                NameTests().GetAwaiter().GetResult();
                 Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
                 using (var form = new MainForm(directory)) {
                     using (var graphics = form.CreateGraphics()) {

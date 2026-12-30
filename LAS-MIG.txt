@@ -1,4 +1,4 @@
-NetTrawler 0.1.0 från Rossolution
+NetTrawler 0.1.1 från Rossolution
 Discover what's on your network.
 
 Packa upp och starta NetTrawler.exe. Kräver Windows 10/11 x64
@@ -8,6 +8,7 @@ Programfilen är inte digitalt signerad.
 Skanna bara nätverk du äger eller har tillåtelse att inventera.
 Välj nätverkskort, IP-intervall och portar och klicka på Skanna nätverket.
 MAC visas normalt bara på lokalt nät. Tjänstenamn bygger på portnummer.
+Namn hämtas via DNS, gatewayens DNS, mDNS och NetBIOS när det är möjligt.
 Uteblivet svar bevisar inte att en adress är ledig.
 
 Dubbelklicka för eget namn/anteckning. Högerklicka för snabbåtgärder.

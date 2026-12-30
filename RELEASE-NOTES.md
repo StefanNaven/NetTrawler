@@ -1,4 +1,16 @@
-# NetTrawler 0.1.0
+# NetTrawler 0.1.1
+
+## Förbättrad namnupptäckt
+
+- DNS kompletteras med frågor till gatewayens DNS, mDNS och NetBIOS på lokala nät.
+- Den egna datorns namn hämtas direkt utan krav på omvänd DNS.
+- Detaljraden och CSV visar namnets källa eller varför namn saknas.
+- Äldre .netscan-filer kan fortfarande öppnas.
+- Namnfrågor har begränsad väntetid och avbryts med skanningen.
+
+Vissa enheter saknar namn eller blockerar namnfrågor. Namn är uppgifter från nätverket, inte verifierad enhetsidentitet. Testerna använder konstruerade protokollsvar och loopback; fler namn i ett visst nät kan inte garanteras.
+
+## Ursprungliga funktioner
 
 Första förhandsversionen av Rossolutions fristående IP-skanner för Windows.
 

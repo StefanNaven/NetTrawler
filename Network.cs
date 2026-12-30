@@ -96,6 +96,7 @@ namespace NetTrawler {
     public sealed class HostResult {
         public uint Number;
         public string Address, Hostname = "", Mac = "", Role = "", Evidence = "";
+        public string NameSource = "", NameDetail = "";
         public bool Responded;
         public long? PingMs;
         public List<int> Ports = new List<int>();
@@ -176,14 +177,9 @@ namespace NetTrawler {
             else { string mac; if (ArpCache.Read().TryGetValue(address, out mac)) host.Mac = mac; }
             if (adapters.Any(a => a.Gateway == address)) host.Role = "Gateway";
             if (resolve && (host.Responded || host.Mac.Length > 0)) {
-                using (var timer = CancellationTokenSource.CreateLinkedTokenSource(token)) {
-                    try {
-                        var lookup = Dns.GetHostEntryAsync(address);
-                        Observe(lookup);
-                        if (await Task.WhenAny(lookup, Task.Delay(1200, timer.Token)).ConfigureAwait(false) == lookup) { timer.Cancel(); host.Hostname = (await lookup.ConfigureAwait(false)).HostName; }
-                    } catch (SocketException) { } catch (ArgumentException) { }
-                }
-            }
+                var name = await NameLookup.Resolve(address, adapters, token).ConfigureAwait(false);
+                host.Hostname = name.Name; host.NameSource = name.Source; host.NameDetail = name.Detail;
+            } else host.NameDetail = resolve ? "Namnuppslagning hoppades över: inget svar eller lokal ARP-post." : "Namnuppslagning är avstängd.";
             token.ThrowIfCancellationRequested();
             return host;
         }
@@ -209,10 +205,10 @@ namespace NetTrawler {
         }
         public static void Write(string path, IEnumerable<HostResult> hosts, bool partial, Func<HostResult, DeviceNote> annotations = null) {
             using (var writer = new StreamWriter(path, false, new UTF8Encoding(true))) {
-                writer.WriteLine("IP;Värdnamn;MAC;Status;Roll;Ping ms;Öppna TCP-portar;Tjänster (portbaserade);Svar via;Resultat;Eget namn;Anteckning");
+                writer.WriteLine("IP;Värdnamn;MAC;Status;Roll;Ping ms;Öppna TCP-portar;Tjänster (portbaserade);Svar via;Resultat;Eget namn;Anteckning;Namnkälla;Namnuppslagning");
                 foreach (var h in hosts.OrderBy(h => h.Number)) {
                     var note = annotations == null ? new DeviceNote() : annotations(h);
-                    writer.WriteLine(string.Join(";", new[] { h.Address, h.Hostname, h.Mac, h.Status, h.Role, h.PingMs.HasValue ? h.PingMs.Value.ToString(CultureInfo.InvariantCulture) : "", string.Join(",", h.Ports.Select(p => p.ToString()).ToArray()), h.Services, h.Evidence, partial ? "Delresultat" : "Slutförd", note.Name, note.Notes }.Select(Cell).ToArray()));
+                    writer.WriteLine(string.Join(";", new[] { h.Address, h.Hostname, h.Mac, h.Status, h.Role, h.PingMs.HasValue ? h.PingMs.Value.ToString(CultureInfo.InvariantCulture) : "", string.Join(",", h.Ports.Select(p => p.ToString()).ToArray()), h.Services, h.Evidence, partial ? "Delresultat" : "Slutförd", note.Name, note.Notes, h.NameSource, h.NameDetail }.Select(Cell).ToArray()));
                 }
             }
         }

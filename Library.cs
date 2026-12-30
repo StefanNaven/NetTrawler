@@ -37,6 +37,7 @@ namespace NetTrawler {
                 if (h == null || h.Address == null || h.Hostname == null || h.Mac == null || h.Role == null || h.Evidence == null || h.Ports == null || h.Ports.Any(p => !TestedPorts.Contains(p)))
                     throw new InvalidDataException("Skanningsfilen innehåller ogiltiga enheter eller portar.");
                 h.Number = AddressRange.Number(h.Address);
+                h.NameSource = h.NameSource ?? ""; h.NameDetail = h.NameDetail ?? "";
                 h.Address = AddressRange.Address(h.Number);
                 if (!addresses.Add(h.Address)) throw new InvalidDataException("Skanningsfilen innehåller dubbla IP-adresser.");
             }
