@@ -60,5 +60,7 @@ Testerna kontrollerar IP-/portvalidering, en verklig öppen och stängd TCP-port
 
 GitHub Actions **Build and release** kör tester vid push till `main` och pull requests. En `v*`-tagg, till exempel `v0.1.1`, bygger och publicerar en release. Flödet kan också startas manuellt under **Actions → Build and release → Run workflow**: ange version, välj **publish** och välj om det ska vara en förhandsversion. Versioner med `0.` blir förhandsversioner vid taggning.
 
+En release kan även startas via en commit på `main` vars första rad är exakt `Release v0.1.1` (anpassa versionen). Versionen måste matcha filen `VERSION`; övriga commits kör bara byggning och tester. Detta alternativ fungerar även när koden hanteras genom GitHubs API. Versioner med `0.` markeras som förhandsversioner även med detta alternativ.
+
 Publiceringen skapar först ett utkast, laddar upp ZIP, EXE och kontrollsummor och verifierar varje uppladdad fils SHA-256 innan utkastet blir publikt. Befintliga publika versioner skrivs inte över. Inga extra tokens eller hemligheter behöver konfigureras; flödet använder GitHubs inbyggda token. `./test-release.ps1` testar publiceringsfel med en simulerad GitHub-CLI utan att publicera något.
 

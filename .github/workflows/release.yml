@@ -39,9 +39,16 @@ jobs:
         shell: pwsh
         env:
           REQUESTED_VERSION: ${{ inputs.version }}
+          RELEASE_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           $version = $env:REQUESTED_VERSION
           if ($env:GITHUB_REF_TYPE -eq 'tag') { $version = $env:GITHUB_REF_NAME -replace '^v', '' }
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/main' -and $env:RELEASE_COMMIT_MESSAGE.StartsWith('Release v')) {
+            $subject = ($env:RELEASE_COMMIT_MESSAGE -split "`n")[0].TrimEnd()
+            if ($subject -notmatch '^Release v((0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))$') { throw 'Releasecommit måste heta exakt Release vMAJOR.MINOR.PATCH.' }
+            $version = $Matches[1]
+            if ($version -ne (Get-Content ./VERSION -Raw).Trim()) { throw 'Releasecommit och VERSION stämmer inte.' }
+          }
           ./package.ps1 -Version $version
 
       - name: Check release failure handling without publishing
@@ -50,7 +57,7 @@ jobs:
 
   publish:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v'))
     runs-on: windows-2022
     timeout-minutes: 15
     permissions:
@@ -68,6 +75,10 @@ jobs:
           $version = $env:REQUESTED_VERSION
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             $version = $env:GITHUB_REF_NAME -replace '^v', ''
+            $env:IS_PRERELEASE = ($version -like '0.*').ToString().ToLowerInvariant()
+          }
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/main') {
+            $version = (Get-Content ./VERSION -Raw).Trim()
             $env:IS_PRERELEASE = ($version -like '0.*').ToString().ToLowerInvariant()
           }
           if (!$version) { throw 'Ange versionsnummer för publicering.' }
